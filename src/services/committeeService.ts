@@ -4,11 +4,9 @@
 
 import {
   getSheet,
-  adminGet,
   createRecord,
   updateRecord,
   deleteRecord,
-  getAdminToken,
 } from "@/services/api";
 
 const SHEET =
@@ -71,24 +69,10 @@ export const committeeService = {
 
     let data;
 
-    if (token) {
-      try {
-        data =
-          await adminGet<any>(
-            SHEET
-          );
-      } catch {
-        data =
-          await getSheet<any>(
-            SHEET
-          );
-      }
-    } else {
-      data =
-        await getSheet<any>(
-          SHEET
-        );
-    }
+    // Committee/gallery records are public data. Use one request only.
+    // The previous adminGet -> public getSheet fallback could double the
+    // loading time whenever the admin session cache rejected the token.
+    data = await getSheet<any>(SHEET);
 
     return data
       .map(normalizeMember)
