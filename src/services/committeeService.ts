@@ -160,9 +160,9 @@ export const committeeService = {
       {
         ...payload,
         image_url:
-          item.image ||
-          item.image_url ||
-          "",
+          Object.prototype.hasOwnProperty.call(item, "image")
+            ? item.image
+            : (item.image_url ?? ""),
         role:
           item.role ||
           item.designation ||
