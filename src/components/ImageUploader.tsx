@@ -4,8 +4,51 @@ import { FiUpload, FiTrash2, FiImage, FiLoader } from "react-icons/fi";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 
+async function optimizeImage(file: File): Promise<File> {
+  // Avoid spending upload time on already-small files.
+  if (file.size <= 500 * 1024 || !file.type.startsWith("image/") || file.type === "image/gif" || file.type === "image/svg+xml") {
+    return file;
+  }
+
+  try {
+    const bitmap = await createImageBitmap(file);
+    const maxDimension = 1600;
+    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+
+    const context = canvas.getContext("2d");
+    if (!context) {
+      bitmap.close();
+      return file;
+    }
+
+    context.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+
+    const optimized = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", 0.82)
+    );
+
+    if (!optimized || optimized.size >= file.size) return file;
+
+    const baseName = file.name.replace(/\.[^.]+$/, "");
+    return new File([optimized], `${baseName}.webp`, {
+      type: "image/webp",
+      lastModified: Date.now(),
+    });
+  } catch {
+    // Compression is an optimization, not a reason to block uploads.
+    return file;
+  }
+}
+
 async function uploadImageFile(file: File): Promise<string> {
-  const result = await uploadToCloudinary(file);
+  const optimizedFile = await optimizeImage(file);
+  const result = await uploadToCloudinary(optimizedFile);
 
   if (!result?.success || !result?.secure_url) {
     throw new Error(result?.error || "Cloudinary upload failed");
