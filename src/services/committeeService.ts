@@ -64,15 +64,8 @@ function normalizeMember(
 
 export const committeeService = {
   async getAll() {
-    const token =
-      getAdminToken();
-
-    let data;
-
-    // Committee/gallery records are public data. Use one request only.
-    // The previous adminGet -> public getSheet fallback could double the
-    // loading time whenever the admin session cache rejected the token.
-    data = await getSheet<any>(SHEET);
+    // Committee records are public data; fetch them directly.
+    const data = await getSheet<any>(SHEET);
 
     return data
       .map(normalizeMember)
